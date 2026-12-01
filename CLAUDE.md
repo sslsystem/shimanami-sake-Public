@@ -1,5 +1,5 @@
-# Claude Code 안내
+# Claude Code 利用案内
 
-이 저장소의 작업 규칙은 AGENTS.md에 있다. 반드시 따른다.
+このリポジトリの作業ルールは AGENTS.md に記載されています。必ず従ってください。
 
 @AGENTS.md
