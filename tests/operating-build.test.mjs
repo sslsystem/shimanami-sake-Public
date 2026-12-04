@@ -25,6 +25,12 @@ test('production rebuild preserves hidden content, in-site administrator and cur
    assert.match(admin,/action=admin-bootstrap/);
    const home=await readFile(join(root,'dist/index.html'),'utf8');
    assert.match(home,/読み込み中…/);
+   assert.match(home,/<img src="assets\/maps\/shimanami-area.png"/);
+   assert.match(home,/class="maker maker-placeholder"/);
+   for(const id of ['makers','map']){
+    const section=home.match(new RegExp('<section[^>]*id="'+id+'"[\\s\\S]*?</section>'))[0];
+    assert.doesNotMatch(section,/読み込み中…/);
+   }
    for(const item of [visible,...seed.slice(1),...events])assert.ok(!home.includes(item.title),item.title);
    const runtimeName=home.match(/src="(site-runtime\.[a-f0-9]{12}\.mjs)"/)[1];
    const runtime=await readFile(join(root,'dist',runtimeName),'utf8');

@@ -46,7 +46,10 @@ if(typeof document!=='undefined'){
    const notices=main.querySelectorAll('.public-data [role=status]');
    const buttons=main.querySelectorAll('.public-data button');
    function showStatus(message,allowRetry){
-     notices.forEach(notice=>{if(notice.textContent!==message)notice.textContent=message;});
+     notices.forEach(notice=>{
+       const text=notice.hasAttribute('data-quiet')&&!allowRetry?'':message;
+       if(notice.textContent!==text)notice.textContent=text;
+     });
      buttons.forEach(button=>{button.hidden=!allowRetry;});
    }
    async function refreshPublicData(){

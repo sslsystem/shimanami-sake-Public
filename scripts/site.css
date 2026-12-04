@@ -260,3 +260,9 @@ body{overflow-wrap:anywhere}
 
 .public-data .note{margin-top:0;font-size:14px}
 .public-data .btn{margin-top:12px;cursor:pointer}
+
+#makers .public-data .btn{margin-bottom:12px}
+.maker-placeholder .m-vis{background:var(--sea)}
+.maker-placeholder .m-body::before,.maker-placeholder .m-body::after{content:"";height:12px;background:var(--sea);border-radius:2px;margin-block:4px}
+.maker-placeholder .m-body::before{width:72%}
+.maker-placeholder .m-body::after{width:48%}
