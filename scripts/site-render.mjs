@@ -31,9 +31,10 @@ export function photoSource(path,prefix=''){
 }
 
 export function renderPages(makerData, experiences, eventData, connection={apps_script_url:''}){
-experiences = experiences.filter(x=>!x.sample);
-const makers = makerData.toSorted((a,b) => a.order - b.order);
-const events = eventData.filter(x=>!x.sample).toSorted((a,b) => a.start_date.localeCompare(b.start_date));
+const loading = connection.loading;
+experiences = loading ? [] : experiences.filter(x=>!x.sample);
+const makers = loading ? [] : makerData.toSorted((a,b) => a.order - b.order);
+const events = loading ? [] : eventData.filter(x=>!x.sample).toSorted((a,b) => a.start_date.localeCompare(b.start_date));
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const optional = (value, tag, cls = '') => value ? `<${tag}${cls ? ` class="${cls}"` : ''}>${esc(value)}</${tag}>` : '';
 const categories = { 見学:'酒蔵・醸造所見学', ペアリング:'ペアリング', ガイド:'文化ガイド', 診断:'お酒診断', 周遊:'スタンプラリー' };
@@ -88,15 +89,24 @@ const eventRows = `<ul class="events" id="ev-list">${events.map(x=>{
  return `<li data-end-date="${esc(x.end_date)}"><div class="date"><span class="y">${year}</span><span class="md">${month}.${day}</span><span class="w">${weekday}</span></div><div class="ev"><span class="status"></span><h3>${esc(x.title)}</h3>${x.photo ? photo(x.photo,x.title,'','event-photo') : ''}${optional(x.description,'p')}<span class="when">日程　${dateText(x.start_date)}${x.end_date!==x.start_date?'〜'+dateText(x.end_date):''}${x.time_text?' '+esc(x.time_text):''}</span></div>${x.url.trim() ? external(x.url.trim(),'詳しく見る','btn btn-blue btn-sm ev-link','','event:'+x.id) : ''}</li>`;
 }).join('')}</ul>${!events.length?emptyNotice:''}`;
 const browserScript = '('+activateFilters.toString()+')();';
-const home = `<main>${hero}${section('makers','h-makers','造り手',makerCards)}${section('map','h-map','地図',map,'sea-band')}${section('experience','h-exp','体験',experienceRows)}${section('events','h-ev','イベント',eventFilters+eventRows,'','padding-top:0')}</main>`;
-const pages=new Map([['index.html',page('トップ','愛媛県のしまなみ海道・ゆめしま海道のお酒と造り手を紹介します。地図や体験、イベントの情報をご案内します。',home,'',browserScript)]]);
-for (const m of makers) {
+const notice = '<div class="public-data"><p class="note" role="status">読み込み中…</p><button class="btn btn-blue btn-sm" type="button" hidden>再試行</button></div>';
+const home = `<main>${hero}${section('makers','h-makers','造り手',loading ? notice : makerCards)}${section('map','h-map','地図',loading ? notice : map,'sea-band')}${section('experience','h-exp','体験',loading ? notice : experienceRows)}${section('events','h-ev','イベント',loading ? notice : eventFilters+eventRows,'','padding-top:0')}</main>`;
+const pages=new Map([['index.html',page('トップ','愛媛県のしまなみ海道・ゆめしま海道のお酒と造り手を紹介します。地図や体験、イベントの情報をご案内します。',home,'',loading ? '' : browserScript)]]);
+for (const m of loading ? makerData : makers) {
   const prefix = '../../';
+  const pagePath = `/makers/${m.id}/`;
+  const title = loading ? '造り手詳細' : m.name;
+  const crumb = `<nav class="crumb" aria-label="現在の位置"><a href="${prefix}index.html">トップ</a>　/　<a href="${prefix}index.html#makers">造り手</a>　/　${esc(title)}</nav>`;
+  if (loading) {
+    const main = `<main><div class="wrap">${crumb}<div class="d-top"><div class="d-id"><h1>${title}</h1>${notice}</div></div></div></main>`;
+    pages.set(pagePath.slice(1)+'index.html',page(title,'しまなみ地域の造り手の情報をご案内します。',main,prefix,'',pagePath));
+    continue;
+  }
   const related = experiences.filter(x=>x.maker_id===m.id);
   const photos = (m.photos||[]).filter(path=>photoSource(path,prefix));
-  const main = `<main><div class="wrap"><nav class="crumb" aria-label="現在の位置"><a href="${prefix}index.html">トップ</a>　/　<a href="${prefix}index.html#makers">造り手</a>　/　${esc(m.name)}</nav><div class="d-top"><div class="d-id"><h1>${esc(m.name)}</h1><div class="labels"><span>${esc(m.kind)}</span><span>${esc(m.area)}</span></div>${optional(m.sub,'p')}${optional(m.body,'p')}</div>${photoSource(m.logo,prefix)?`<div class="d-brand">${photo(m.logo,`${m.name}のロゴ`,prefix,'d-logo')}</div>`:''}</div>${photos.length ? `<figure class="d-hero" style="margin:0">${photo(photos[0],`${m.name}の醸造所`,prefix)}</figure>` : ''}${photos.length>1 ? `<div class="gallery">${photos.slice(1).map(p=>photo(p,`${m.name}の風景`,prefix)).join('')}</div>` : ''}<div class="d-cols"><section aria-labelledby="h-info"><h2 class="h3" id="h-info">基本情報</h2><dl class="info">${info('住所',m.address?address(m):'')}${m.tel?`<dt>電話</dt><dd><a href="tel:${esc(m.tel)}">${esc(m.tel)}</a></dd>`:''}${info('営業時間',m.hours)}${m.website?`<dt>公式サイト</dt><dd>${external(m.website,new URL(m.website).hostname,'','','maker:'+m.id+':website')}</dd>`:''}${m.sns.length?`<dt>SNS</dt><dd>${m.sns.map((x,i)=>external(x.url,x.name,'','','maker:'+m.id+':sns:'+i)).join(' ')}</dd>`:''}</dl><div class="d-actions">${m.address?external(directions(m),'経路を見る','btn btn-blue','','maker:'+m.id+':directions'):''}${m.website?external(m.website,'公式サイトを開く','btn btn-ghost','','maker:'+m.id+':website'):''}</div></section>${related.length ? `<section aria-labelledby="h-rel"><h2 class="h3" id="h-rel">ここで参加できる体験</h2><ul class="mini">${related.map(x=>`<li><span class="e-kind">${esc(categories[x.category])}</span><b>${esc(x.title)}</b>${booking(x,prefix+'index.html')}</li>`).join('')}</ul></section>` : '<section aria-labelledby="h-rel"><h2 class="h3" id="h-rel">体験について</h2><p class="note">体験情報は、内容が決まり次第ご案内します。</p></section>'}</div></div></main>`;
+  const main = `<main><div class="wrap">${crumb}<div class="d-top"><div class="d-id"><h1>${esc(m.name)}</h1><div class="labels"><span>${esc(m.kind)}</span><span>${esc(m.area)}</span></div>${optional(m.sub,'p')}${optional(m.body,'p')}</div>${photoSource(m.logo,prefix)?`<div class="d-brand">${photo(m.logo,`${m.name}のロゴ`,prefix,'d-logo')}</div>`:''}</div>${photos.length ? `<figure class="d-hero" style="margin:0">${photo(photos[0],`${m.name}の醸造所`,prefix)}</figure>` : ''}${photos.length>1 ? `<div class="gallery">${photos.slice(1).map(p=>photo(p,`${m.name}の風景`,prefix)).join('')}</div>` : ''}<div class="d-cols"><section aria-labelledby="h-info"><h2 class="h3" id="h-info">基本情報</h2><dl class="info">${info('住所',m.address?address(m):'')}${m.tel?`<dt>電話</dt><dd><a href="tel:${esc(m.tel)}">${esc(m.tel)}</a></dd>`:''}${info('営業時間',m.hours)}${m.website?`<dt>公式サイト</dt><dd>${external(m.website,new URL(m.website).hostname,'','','maker:'+m.id+':website')}</dd>`:''}${m.sns.length?`<dt>SNS</dt><dd>${m.sns.map((x,i)=>external(x.url,x.name,'','','maker:'+m.id+':sns:'+i)).join(' ')}</dd>`:''}</dl><div class="d-actions">${m.address?external(directions(m),'経路を見る','btn btn-blue','','maker:'+m.id+':directions'):''}${m.website?external(m.website,'公式サイトを開く','btn btn-ghost','','maker:'+m.id+':website'):''}</div></section>${related.length ? `<section aria-labelledby="h-rel"><h2 class="h3" id="h-rel">ここで参加できる体験</h2><ul class="mini">${related.map(x=>`<li><span class="e-kind">${esc(categories[x.category])}</span><b>${esc(x.title)}</b>${booking(x,prefix+'index.html')}</li>`).join('')}</ul></section>` : '<section aria-labelledby="h-rel"><h2 class="h3" id="h-rel">体験について</h2><p class="note">体験情報は、内容が決まり次第ご案内します。</p></section>'}</div></div></main>`;
   const description = m.description || m.sub || `${m.area}の造り手「${m.name}」と、${m.kind}や所在地をご紹介します。`;
-  pages.set(`makers/${m.id}/index.html`,page(m.name,description,main,prefix,'',`/makers/${m.id}/`));
+  pages.set(pagePath.slice(1)+'index.html',page(title,description,main,prefix,'',pagePath));
 }
 if (connection.site_url) {
   const title = 'ページが見つかりません';

@@ -14,6 +14,7 @@ let home, publishedHome, makers, experiences, events;
 before(async () => {
   root = await mkdtemp(join(tmpdir(),'sake-tests-'));
   for (const p of ['scripts','data','assets','apps-script','package.json']) await cp(join(source,p),join(root,p),{recursive:true});
+  await writeFile(join(root,'data/connection.json'),JSON.stringify({apps_script_url:''}));
   execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: root });
   [home, makers, experiences, events] = await Promise.all([read('dist/index.html'), json('data/makers.json'), json('data/experiences.json'), json('data/events.json')]);
   publishedHome=renderPages(makers,experiences.map(x=>({...x,sample:false})),events.map(x=>({...x,sample:false}))).get('index.html');
@@ -27,7 +28,7 @@ test('package scripts use Node only and have no dependencies', async () => {
 test('site administrator entry stays on the site and selects the credential-free HTTP transport',async()=>{
  const admin=await read('dist/admin/index.html');
  assert.equal(/location\.(?:replace|assign)\(/.test(admin),false);
- assert.match(admin,/"transport":"http"/);
+ assert.match(admin,/"connected":false,"transport":"http"/);
  assert.match(admin,/管理者ログイン/);
 });
 test('all five makers exactly match the supplied names, addresses, phones and empty fields', () => {

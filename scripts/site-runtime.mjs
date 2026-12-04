@@ -42,16 +42,29 @@ if(typeof document!=='undefined'){
      if(link?.protocol==='https:')sendLinkClick(endpoint,pagePath,link.dataset.linkTarget);
    };
    document.addEventListener('click',trackLink);document.addEventListener('auxclick',trackLink);
-   loadPublicData(endpoint).then(data=>{
-     const path=pagePath==='/'?'index.html':pagePath.slice(1)+'index.html';
-     const html=renderPages(data.makers,data.experiences,data.events,{apps_script_url:endpoint}).get(path);
-     if(!html)throw new Error('page missing');
-     const updated=new DOMParser().parseFromString(html,'text/html');
-     document.querySelector('main').replaceWith(updated.querySelector('main'));
-     document.title=updated.title;activateFilters();
-     const target=location.hash&&document.getElementById(location.hash.slice(1));if(target)target.scrollIntoView();
-   }).catch(()=>{
-     const notice=document.createElement('p');notice.className='wrap note';notice.role='status';notice.textContent='最新情報を取得できませんでした。再読み込みしてください。';const main=document.querySelector('main'),hero=main.querySelector('.hero');if(hero)hero.after(notice);else main.prepend(notice);
-   });
+   const main=document.querySelector('main');
+   const notices=main.querySelectorAll('.public-data [role=status]');
+   const buttons=main.querySelectorAll('.public-data button');
+   function showStatus(message,allowRetry){
+     notices.forEach(notice=>{if(notice.textContent!==message)notice.textContent=message;});
+     buttons.forEach(button=>{button.hidden=!allowRetry;});
+   }
+   async function refreshPublicData(){
+     showStatus('読み込み中…',false);
+     try{
+       const data=await loadPublicData(endpoint);
+       const path=pagePath.slice(1)+'index.html';
+       const html=renderPages(data.makers,data.experiences,data.events,{apps_script_url:endpoint}).get(path);
+       if(!html)throw new Error('page missing');
+       const updated=new DOMParser().parseFromString(html,'text/html');
+       main.replaceWith(updated.querySelector('main'));
+       document.title=updated.title;activateFilters();
+       const target=location.hash&&document.getElementById(location.hash.slice(1));if(target)target.scrollIntoView();
+     }catch{
+       showStatus('最新情報を取得できませんでした。再試行してください。',true);
+     }
+   }
+   buttons.forEach(button=>button.addEventListener('click',refreshPublicData));
+   refreshPublicData();
  }
 }
