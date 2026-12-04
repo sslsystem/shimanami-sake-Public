@@ -82,11 +82,13 @@ const map = `<div class="map-grid"><a class="map-illustration" href="assets/maps
 const emptyNotice = '<p class="note">現在ご案内できる情報を準備中です</p>';
 const experienceRows = `<ul class="exp-list" id="exp-list">${experiences.map(x=>`<li data-k="${esc(x.category)}"><div class="e-photo">${x.photo ? photo(x.photo,x.title) : '写真登録予定'}</div><div class="e-main"><span class="e-kind">${esc(categories[x.category])}</span><h3 class="e-title">${esc(x.title)}</h3>${optional(x.description,'p','e-desc')}${booking(x)}</div></li>`).join('')}</ul>${!experiences.length?emptyNotice:''}`;
 const dateText = date => new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'long',day:'numeric',timeZone:'Asia/Tokyo'}).format(new Date(`${date}T00:00:00+09:00`));
-const eventFilters = filters('ev-list','イベントの状態で絞り込む',[['ev-up','開催予定','開催予定'],['ev-end','終了','終了'],['ev-all','all','すべて']]);
+const eventFilters = filters('ev-list','イベントの状態で絞り込む',[['ev-all','all','すべて'],['ev-up','開催予定','開催予定'],['ev-end','終了','終了']]);
 const eventRows = `<ul class="events" id="ev-list">${events.map(x=>{
  const [year,month,day]=x.start_date.split('-');
+ const [endYear,endMonth,endDay]=x.end_date.split('-');
  const weekday = new Intl.DateTimeFormat('ja-JP',{weekday:'long',timeZone:'Asia/Tokyo'}).format(new Date(`${x.start_date}T00:00:00+09:00`));
- return `<li data-end-date="${esc(x.end_date)}"><div class="date"><span class="y">${year}</span><span class="md">${month}.${day}</span><span class="w">${weekday}</span></div><div class="ev"><span class="status"></span><h3>${esc(x.title)}</h3>${x.photo ? photo(x.photo,x.title,'','event-photo') : ''}${optional(x.description,'p')}<span class="when">日程　${dateText(x.start_date)}${x.end_date!==x.start_date?'〜'+dateText(x.end_date):''}${x.time_text?' '+esc(x.time_text):''}</span></div>${x.url.trim() ? external(x.url.trim(),'詳しく見る','btn btn-blue btn-sm ev-link','','event:'+x.id) : ''}</li>`;
+ const dateEnd = x.end_date===x.start_date ? weekday : `〜${endYear===year?'':endYear+'.'}${endMonth}.${endDay}`;
+ return `<li data-end-date="${esc(x.end_date)}"><div class="date"><span class="y">${year}</span><span class="md">${month}.${day}</span><span class="w">${dateEnd}</span></div><div class="ev"><span class="status"></span><h3>${esc(x.title)}</h3>${x.photo ? photo(x.photo,x.title,'','event-photo') : ''}${optional(x.description,'p')}<span class="when">日程　${dateText(x.start_date)}${x.end_date!==x.start_date?'〜'+dateText(x.end_date):''}${x.time_text?' '+esc(x.time_text):''}</span></div>${x.url.trim() ? external(x.url.trim(),'詳しく見る','btn btn-blue btn-sm ev-link','','event:'+x.id) : ''}</li>`;
 }).join('')}</ul>${!events.length?emptyNotice:''}`;
 const browserScript = '('+activateFilters.toString()+')();';
 const notice = '<div class="public-data"><p class="note" role="status">読み込み中…</p><button class="btn btn-blue btn-sm" type="button" hidden>再試行</button></div>';

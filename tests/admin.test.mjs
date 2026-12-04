@@ -785,7 +785,7 @@ test('site admin browser refuses old servers, recovers connection failures and k
  }finally{await page.close();}
 });
 
-test('event registration needs no typed ID, uses one date and preserves identity across draft changes',async()=>{
+test('event registration needs no typed ID, supports single-day and multi-day dates and preserves identity across draft changes',async()=>{
  const server=backend();server.setup();const token=server.login(),page=await adminPage(server,token),{client,waitFor}=page;
  try{
   await client.evaluate("document.querySelector('[data-section=events]').click();document.getElementById('add').click()");
@@ -799,6 +799,18 @@ test('event registration needs no typed ID, uses one date and preserves identity
   await client.evaluate("document.getElementById('review-save').click()");await waitFor("document.getElementById('status').textContent.includes('保存しました')");
   let saved=server.rpc({action:'load',token}).data.events.find(x=>x.id===id);
   assert.equal(saved.end_date,saved.start_date);assert.equal(saved.sample,false);
+  const setEnd=async value=>client.evaluate(`document.getElementById('input-end_date').value=${JSON.stringify(value)};document.getElementById('preview').click()`);
+  assert.equal(await client.evaluate("document.querySelector('#event-dates legend')?.textContent"),'開催日程');
+  await setEnd('2099-01-31');
+  assert.equal(await client.evaluate("document.getElementById('review').open"),false);
+  assert.equal(await client.evaluate("document.getElementById('status').textContent"),'終了日は開始日以降にしてください。');
+  await setEnd('2099-02-15');
+  assert.match(await client.evaluate("document.getElementById('review-fields').textContent"),/2099-02-15/);
+  await client.evaluate("document.getElementById('review-save').click()");
+  await waitFor("document.getElementById('status').textContent.includes('保存しました') && !document.getElementById('save').disabled");
+  saved=server.rpc({action:'load',token}).data.events.find(x=>x.id===id);
+  assert.equal(saved.end_date,'2099-02-15');
+
   const render=()=>{const d=server.ctx.publicData_();return renderPages(d.makers,d.experiences,d.events).get('index.html');};
   assert.ok(render().includes(saved.title));
   await client.evaluate("document.getElementById('input-sample').checked=false;document.getElementById('edit-form').requestSubmit()");await waitFor("!document.getElementById('save').disabled");
