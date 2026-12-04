@@ -46,11 +46,12 @@ test('data uses only the planned fields and asset paths', async () => {
   for (const x of experiences) assert.deepEqual(Object.keys(x).sort(), ['id','category','title','description','photo','price','duration','schedule','place','maker_id','booking_url','booking_label','sample'].sort());
   for (const x of events) assert.deepEqual(Object.keys(x).sort(), ['id','title','description','start_date','end_date','time_text','url','sample','photo'].sort());
 });
-test('all mockup experiences and events are marked as samples', () => {
-  assert.equal(experiences.length, 5); assert.equal(events.length, 4);
-  assert.ok([...experiences, ...events].every(x => x.sample === true));
+test('mockup experiences are hidden and the three actual events are public', () => {
+  assert.equal(experiences.length, 5); assert.equal(events.length, 3);
+  assert.ok(experiences.every(x => x.sample === true));
+  assert.ok(events.every(x => x.sample === false && x.photo === ''));
   for (const x of experiences) assert.ok(!home.includes(x.title));
-  for (const x of events) assert.ok(!home.includes(x.title));
+  for (const x of events) assert.ok(home.includes(x.title));
   assert.equal((home.match(/class="sample"/g) || []).length, 0);
 });
 test('home contains the approved hero, maker cards, supplied map and filters', () => {
@@ -76,7 +77,7 @@ test('map and detail directions encode the address without a postal code', async
 });
 test('bookings and event links use data URLs and open a safe new tab', () => {
   for (const x of experiences) assert.ok(publishedHome.includes(`href="${x.booking_url}" target="_blank" rel="noopener noreferrer"`));
-  for (const x of events) assert.ok(!home.includes(x.title));
+  for (const x of events) assert.ok(home.includes(`href="${x.url}" target="_blank" rel="noopener noreferrer"`));
 });
 test('winery photos are copied byte-for-byte and empty experience photos have placeholders', async () => {
   const winery = makers.find(m => m.id === 'omishima-winery');

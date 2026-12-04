@@ -11,7 +11,8 @@ test('production rebuild preserves hidden content, in-site administrator and cur
  try{
   for(const path of ['scripts','data','assets','apps-script'])await cp(join(source,path),join(root,path),{recursive:true});
   const seed=JSON.parse(await readFile(join(root,'data/experiences.json'),'utf8'));
-  const events=JSON.parse(await readFile(join(root,'data/events.json'),'utf8'));
+  const events=JSON.parse(await readFile(join(source,'tests/helpers/event-samples.json'),'utf8'));
+  await writeFile(join(root,'data/events.json'),JSON.stringify(events));
   const visible={...seed[0],title:'公開中の体験',sample:false,booking_url:'',booking_label:'非表示'};
   await writeFile(join(root,'data/experiences.json'),JSON.stringify([visible,...seed.slice(1)]));
   for(let attempt=0;attempt<2;attempt++){

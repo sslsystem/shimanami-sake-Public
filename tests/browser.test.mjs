@@ -114,7 +114,7 @@ test('browser: event status uses Japan today, including yesterday, today, future
   const {renderPages}=await import('../scripts/site-render.mjs');
   const data=Object.fromEntries(await Promise.all(['makers','experiences','events'].map(async k=>[k,JSON.parse(await readFile(join(root,'data',k+'.json'),'utf8'))])));
   const eventFile=join(root,'dist/event-date-test.html'),eventHome=pathToFileURL(eventFile).href;
-  await writeFile(eventFile,renderPages(data.makers,data.experiences,data.events.map(x=>({...x,sample:false}))).get('index.html'));
+  await writeFile(eventFile,renderPages(data.makers,data.experiences,JSON.parse(await readFile(join(root,'tests/helpers/event-samples.json'),'utf8')).map(x=>({...x,sample:false}))).get('index.html'));
   // At UTC October 3 15:00 it is October 4 in Japan. The sample ending October 4 must remain upcoming.
   const script = await b.send('Page.addScriptToEvaluateOnNewDocument', { source: "{ const OriginalDate=Date; globalThis.Date=class extends OriginalDate { constructor(...args){super(...(args.length?args:['2026-10-03T15:00:00Z']))} static now(){return new OriginalDate('2026-10-03T15:00:00Z').getTime()} }; }" });
   await b.send('Emulation.setTimezoneOverride', { timezoneId: 'America/Los_Angeles' });
