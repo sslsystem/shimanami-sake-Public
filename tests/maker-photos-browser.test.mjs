@@ -2,7 +2,7 @@ import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
-import {mkdtemp, cp, rm} from 'node:fs/promises';
+import {mkdtemp, cp, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {pathToFileURL, fileURLToPath} from 'node:url';
 import {join} from 'node:path';
@@ -15,6 +15,7 @@ let b,root;
 before(async()=>{
   root=await mkdtemp(join(tmpdir(),'sake-maker-photos-'));
   for(const path of ['scripts','data','assets','apps-script'])await cp(join(source,path),join(root,path),{recursive:true});
+  await writeFile(join(root,'data/connection.json'),JSON.stringify({apps_script_url:''}));
   execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root});
   b=await browser(root);
 });

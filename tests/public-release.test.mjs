@@ -12,7 +12,7 @@ test('public release files and all generated site URLs move together after a reb
   const connectionPath=join(root,'data/connection.json');
   const connection=JSON.parse(await readFile(connectionPath,'utf8'));
   const makers=JSON.parse(await readFile(join(root,'data/makers.json'),'utf8'));
-  const pages=[['','トップ'],...makers.map(m=>[`makers/${m.id}/`,m.name])];
+  const pages=[['','トップ'],...makers.map(m=>[`makers/${m.id}/`,'造り手詳細'])];
   const read=path=>readFile(join(root,'dist',path),'utf8');
   const image='assets/brand/share-preview.png';
   const favicon='assets/brand/favicon.ico';

@@ -8,6 +8,101 @@ import {execFileSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {browser} from './helpers/browser.mjs';
 const source=fileURLToPath(new URL('../',import.meta.url));
+test('connected pages start empty, stay empty on slow or failed requests, and retry with fresh data',async()=>{
+ const fixture=await mkdtemp(join(tmpdir(),'sake-public-loading-'));let b;
+ try{
+  for(const path of ['scripts','data','assets','apps-script'])await cp(join(source,path),join(fixture,path),{recursive:true});
+  const endpoint='https://script.google.com/macros/s/test-only/exec';
+  await writeFile(join(fixture,'data/connection.json'),JSON.stringify({apps_script_url:endpoint}));
+  const data=Object.fromEntries(await Promise.all(['makers','experiences','events'].map(async k=>[k,JSON.parse(await readFile(join(fixture,`data/${k}.json`),'utf8'))])));
+  const maker=data.makers.find(item=>item.photos.length);
+  const experience={...data.experiences[0],maker_id:maker.id,title:'以前の体験',sample:false};
+  const event={...data.events[0],title:'以前のイベント',sample:false};
+  await writeFile(join(fixture,'data/experiences.json'),JSON.stringify([experience]));
+  await writeFile(join(fixture,'data/events.json'),JSON.stringify([event]));
+  execFileSync(process.execPath,['scripts/build.mjs'],{cwd:fixture});
+  const jpeg='data:image/jpeg;base64,'+(await readFile(join(fixture,'assets/photos/winery-tanks.jpg'))).toString('base64');
+  const latest={
+   makers:[{...maker,name:'最新の造り手',sub:'',body:'最新の紹介',logo:'',photos:[jpeg]}],
+   experiences:[{...experience,title:'最新の体験',photo:jpeg}],
+   events:[{...event,title:'最新のイベント',photo:jpeg}],
+  };
+  b=await browser(fixture);
+  await b.send('Network.setBlockedURLs',{urls:['https://fonts.googleapis.com/*','https://fonts.gstatic.com/*']});
+  await b.send('Fetch.enable',{patterns:[{urlPattern:'https://script.google.com/*'}]});
+  const requests=[],views=[],assets=[];
+  b.on('Network.requestWillBeSent',({request})=>{
+   if(/\/assets\/(?:photos|makers|maps)\//.test(request.url))assets.push(request.url);
+  });
+  b.on('Fetch.requestPaused',event=>{
+   if(event.request.method==='POST'){
+    views.push(JSON.parse(event.request.postData));
+    return b.send('Fetch.fulfillRequest',{requestId:event.requestId,responseCode:204});
+   }
+   requests.push(event);
+  });
+  const waitFor=async predicate=>{
+   for(let i=0;i<200;i++){if(await predicate())return;await delay(20);}
+   assert.fail('Timed out waiting for '+predicate);
+  };
+  const assertNoContent=async()=>{
+   assert.equal(await b.evaluate("Boolean(document.querySelector('.maker, .places, .d-logo, .d-hero, .gallery, .info, #exp-list, #ev-list'))"),false);
+   for(const text of [maker.name,maker.address,experience.title,event.title]){
+    assert.equal(await b.evaluate(`document.documentElement.textContent.includes(${JSON.stringify(text)})`),false,text);
+   }
+   assert.deepEqual(assets,[]);
+  };
+  for(const [path,width,section,heading] of [
+   ['index.html',390,'#events','.maker .name'],
+   [`makers/${maker.id}/index.html`,1366,'main','.d-id h1'],
+  ]){
+   const url=pathToFileURL(join(fixture,'dist',path)).href;
+   const status=section+' [role=status]',retry=section+' .public-data button';
+   const statusText=()=>b.evaluate(`document.querySelector('${status}')?.textContent`);
+   assets.length=0;
+   await b.send('Emulation.setScriptExecutionDisabled',{value:true});
+   await b.open(url,width,900);
+   assert.equal(await statusText(),'読み込み中…');
+   await assertNoContent();
+   await b.send('Emulation.setScriptExecutionDisabled',{value:false});
+   const before=views.length;
+   await b.send('Page.reload',{ignoreCache:true});
+   await waitFor(()=>requests.length===1);
+   assert.equal(await statusText(),'読み込み中…');
+   await assertNoContent();
+   await b.send('Fetch.failRequest',{requestId:requests.shift().requestId,errorReason:'Failed'});
+   await waitFor(async()=>(await statusText())?.includes('再試行してください'));
+   await assertNoContent();
+   assert.equal(await b.evaluate(`document.querySelector('${retry}').getBoundingClientRect().height>=44`),true);
+   assert.equal(await b.evaluate(`document.querySelector('${retry}').focus();document.activeElement.matches('${retry}')`),true);
+   await b.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});
+   await b.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+   await waitFor(()=>requests.length===1);
+   assert.equal(await statusText(),'読み込み中…');
+   await assertNoContent();
+   const {request,requestId}=requests.shift();
+   const callback=new URL(request.url).searchParams.get('callback');
+   await b.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[
+    {name:'Content-Type',value:'text/javascript'},{name:'Access-Control-Allow-Origin',value:'*'},
+   ],body:Buffer.from(callback+'('+JSON.stringify(latest)+');').toString('base64')});
+   await waitFor(()=>b.evaluate(`document.querySelector('${heading}')?.textContent==='最新の造り手'`));
+   assert.equal(await statusText(),undefined);
+   assert.equal(await b.evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+   if(section==='#events'){
+    for(const [selector,title] of [['#exp-list','最新の体験'],['#ev-list','最新のイベント']]){
+     assert.equal(await b.evaluate(`document.querySelector('${selector} h3')?.textContent`),title);
+     assert.equal(await b.evaluate(`document.querySelector('${selector} img')?.src.startsWith('data:image/jpeg;base64,')`),true);
+    }
+   }else{
+    assert.equal(await b.evaluate("document.querySelector('.d-id p').textContent"),'最新の紹介');
+    assert.equal(await b.evaluate("document.querySelector('.d-hero img').src.startsWith('data:image/jpeg;base64,')"),true);
+    assert.equal(await b.evaluate("document.querySelector('.d-logo, .gallery')"),null);
+   }
+   await waitFor(()=>views.length===before+1);
+  }
+ }finally{if(b)await b.close();await rm(fixture,{recursive:true,force:true});}
+});
+
 test('browser uses the public Sheets snapshot and sends one view per page; filter clicks do not add views',async()=>{
  const fixture=await mkdtemp(join(tmpdir(),'sake-live-test-'));let b;
  try{

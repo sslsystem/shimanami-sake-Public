@@ -23,7 +23,7 @@ await writeFile(join(dist,rendererName),renderer);
 const runtime=(await readFile(join(root,'scripts/site-runtime.mjs'),'utf8')).replace("'./site-render.mjs'","'./"+rendererName+"'");
 const runtimeName='site-runtime.'+createHash('sha256').update(runtime).digest('hex').slice(0,12)+'.mjs';
 await writeFile(join(dist,runtimeName),runtime);
-const pages=renderPages(makers,experiences,events,{...connection,site_url:siteUrl?.href});
+const pages=renderPages(makers,experiences,events,{...connection,site_url:siteUrl?.href,loading:Boolean(connection.apps_script_url)});
 for(const [path,html] of pages){
  const target=join(dist,path);await mkdir(dirname(target),{recursive:true});await writeFile(target,html.replace(/(<link rel="stylesheet" href="[^"<>]*?)site\.css"/,(_,prefix)=>`${prefix}${stylesheet}"`).replace(/src="((?:\.\.\/)*)site-runtime\.mjs"/g,`src="$1${runtimeName}"`));
 }

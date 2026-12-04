@@ -257,3 +257,6 @@ body{overflow-wrap:anywhere}
 
 .not-found h1{font-size:clamp(28px,3.2vw,38px);font-weight:700;letter-spacing:.04em}
 .not-found .btn:focus-visible{outline-color:var(--blue)}
+
+.public-data .note{margin-top:0;font-size:14px}
+.public-data .btn{margin-top:12px;cursor:pointer}

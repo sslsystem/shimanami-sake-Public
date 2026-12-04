@@ -2,14 +2,22 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm, mkdtemp, cp } from 'node:fs/promises';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { renderPages } from '../scripts/site-render.mjs';
 import { browser } from './helpers/browser.mjs';
-const root = fileURLToPath(new URL('../', import.meta.url));
-const home = pathToFileURL(join(root, 'dist/index.html')).href;
-let b;
-before(async () => { execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: root }); b = await browser(); });
-after(async () => { if (b) await b.close(); });
+const source = fileURLToPath(new URL('../', import.meta.url));
+let b,root,home;
+before(async () => {
+  root=await mkdtemp(join(tmpdir(),'sake-layout-'));
+  for(const path of ['scripts','data','assets','apps-script'])await cp(join(source,path),join(root,path),{recursive:true});
+  await writeFile(join(root,'data/connection.json'),JSON.stringify({apps_script_url:''}));
+  execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: root });
+  home=pathToFileURL(join(root,'dist/index.html')).href;
+  b=await browser(root);
+});
+after(async () => { if (b) await b.close(); if(root)await rm(root,{recursive:true,force:true}); });
 for (const width of [360, 390, 768, 860, 861, 1366, 1920]) test(`browser: home and all five details fit width ${width}; maker cards stack on mobile`, async () => {
   await b.open(home, width, 900);
   assert.equal(await b.evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
@@ -90,16 +98,18 @@ test('browser: mobile maker logos fill larger equal panels with full-width stack
  }
 });
 test('browser: a failed Google connection keeps both hero buttons fully visible without changing the approved layout',async()=>{
+  const file=join(root,'dist/public-failure-test.html');
+  const pages=renderPages([],[],[],{apps_script_url:'https://script.google.com/macros/s/test-only/exec',loading:true});
+  await writeFile(file,pages.get('index.html'));
   for(const width of [390,1366]){
-    await b.open(home,width,width===390?900:768);
-    for(let i=0;i<100&&!await b.evaluate("Boolean(document.querySelector('main > [role=status]'))");i++)await new Promise(resolve=>setTimeout(resolve,20));
+    await b.open(pathToFileURL(file).href,width,width===390?900:768);
+    for(let i=0;i<100&&!await b.evaluate("!document.querySelector('#makers .public-data button').hidden");i++)await new Promise(resolve=>setTimeout(resolve,20));
     assert.equal(await b.evaluate("document.querySelector('main').firstElementChild.matches('.hero')"),true);
-    assert.equal(await b.evaluate("Boolean(document.querySelector('.hero + [role=status]'))"),true);
+    assert.equal(await b.evaluate("document.querySelector('#makers [role=status]').textContent"),'最新情報を取得できませんでした。再試行してください。');
     assert.equal(await b.evaluate("[...document.querySelectorAll('.ctas a')].every(a=>{const r=a.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})"),true);
   }
 });
 test('browser: all experiences remain visible without category controls after refresh', async () => {
-  const {renderPages}=await import('../scripts/site-render.mjs');
   const data=Object.fromEntries(await Promise.all(['makers','experiences','events'].map(async k=>[k,JSON.parse(await readFile(join(root,'data',k+'.json'),'utf8'))])));
   const file=join(root,'dist/experience-visibility-test.html'),url=pathToFileURL(file).href;
   await writeFile(file,renderPages(data.makers,data.experiences.map(x=>({...x,sample:false})),[]).get('index.html'));
@@ -111,10 +121,9 @@ test('browser: all experiences remain visible without category controls after re
   await rm(file);
 });
 test('browser: event status uses Japan today, including yesterday, today, future and date rollover', async () => {
-  const {renderPages}=await import('../scripts/site-render.mjs');
   const data=Object.fromEntries(await Promise.all(['makers','experiences','events'].map(async k=>[k,JSON.parse(await readFile(join(root,'data',k+'.json'),'utf8'))])));
   const eventFile=join(root,'dist/event-date-test.html'),eventHome=pathToFileURL(eventFile).href;
-  await writeFile(eventFile,renderPages(data.makers,data.experiences,JSON.parse(await readFile(join(root,'tests/helpers/event-samples.json'),'utf8')).map(x=>({...x,sample:false}))).get('index.html'));
+  await writeFile(eventFile,renderPages(data.makers,data.experiences,JSON.parse(await readFile(join(source,'tests/helpers/event-samples.json'),'utf8')).map(x=>({...x,sample:false}))).get('index.html'));
   // At UTC October 3 15:00 it is October 4 in Japan. The sample ending October 4 must remain upcoming.
   const script = await b.send('Page.addScriptToEvaluateOnNewDocument', { source: "{ const OriginalDate=Date; globalThis.Date=class extends OriginalDate { constructor(...args){super(...(args.length?args:['2026-10-03T15:00:00Z']))} static now(){return new OriginalDate('2026-10-03T15:00:00Z').getTime()} }; }" });
   await b.send('Emulation.setTimezoneOverride', { timezoneId: 'America/Los_Angeles' });
@@ -152,8 +161,6 @@ test('browser: keyboard navigation, images and required screenshot widths', asyn
   }
 });
 test('browser: very long names and descriptions with special characters stay inside all four widths', async () => {
-  const {mkdtemp,cp,readFile,writeFile,rm} = await import('node:fs/promises');
-  const {tmpdir} = await import('node:os');
   const fixture=await mkdtemp(join(tmpdir(),'sake-long-'));
   let longBrowser;
   try {
