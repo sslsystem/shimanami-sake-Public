@@ -11,7 +11,7 @@ import { renderPages } from '../scripts/site-render.mjs';
 import vm from 'node:vm';
 import { createHmac, createHash, randomUUID, pbkdf2Sync } from 'node:crypto';
 const code=readFileSync(new URL('../apps-script/Code.gs',import.meta.url),'utf8');
-const seed=Object.fromEntries(['makers','experiences','events'].map(k=>[k,JSON.parse(readFileSync(new URL(`../data/${k}.json`,import.meta.url),'utf8'))]));
+const seed=Object.fromEntries(['makers','experiences','events'].map(k=>[k,JSON.parse(readFileSync(new URL(k==='events'?'./helpers/event-samples.json':`../data/${k}.json`,import.meta.url),'utf8'))]));
 function backend() {
  const props=new Map([['SPREADSHEET_ID','test-sheet'],['OWNER_EMAIL','owner@example.test'],['PASSWORD_SALT','salt'],['PASSWORD_PEPPER','pepper']]);
  const cache=new Map(),sheets=new Map(),openedSheets=[],imageRequests=[],photoSheet='写真データ'; let email='owner@example.test',clock=Date.now(),imageFailure=false,lockDepth=0,checkLoginLock=false;
