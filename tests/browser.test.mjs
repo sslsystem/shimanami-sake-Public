@@ -128,6 +128,9 @@ test('browser: event status uses Japan today, including yesterday, today, future
   const script = await b.send('Page.addScriptToEvaluateOnNewDocument', { source: "{ const OriginalDate=Date; globalThis.Date=class extends OriginalDate { constructor(...args){super(...(args.length?args:['2026-10-03T15:00:00Z']))} static now(){return new OriginalDate('2026-10-03T15:00:00Z').getTime()} }; }" });
   await b.send('Emulation.setTimezoneOverride', { timezoneId: 'America/Los_Angeles' });
   await b.open(eventHome);
+  assert.equal(await b.evaluate("document.getElementById('ev-all').getAttribute('aria-pressed')"),'true');
+  assert.equal(await b.evaluate("document.querySelectorAll('#ev-list > li:not([hidden])').length"),4);
+  assert.match(await b.evaluate("document.querySelector('[data-end-date=\"2026-11-29\"] .date').innerText"),/〜11\.29/);
   assert.equal(await b.evaluate("document.querySelector('[data-end-date=\"2026-10-04\"]').dataset.k"), '開催予定');
   await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script.identifier });
   const next = await b.send('Page.addScriptToEvaluateOnNewDocument', { source: "{ const OriginalDate=Date; globalThis.Date=class extends OriginalDate { constructor(...args){super(...(args.length?args:['2026-10-04T15:00:00Z']))} }; }" });

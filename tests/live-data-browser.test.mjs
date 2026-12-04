@@ -132,6 +132,8 @@ test('browser uses the public Sheets snapshot and sends one view per page; filte
   const waitFor=async expression=>{for(let i=0;i<200;i++){if(interceptionError)throw interceptionError;if(await b.evaluate(expression))return;await delay(20);}throw new Error('Timed out: '+expression);};
   await b.open(pathToFileURL(join(fixture,'dist/index.html')).href,390,900);
   await waitFor("document.querySelector('.maker .name').textContent==='シートで変更した造り手'");
+  assert.equal(await b.evaluate("document.getElementById('ev-all').getAttribute('aria-pressed')"),'true');
+  assert.equal(await b.evaluate("document.querySelectorAll('#ev-list > li:not([hidden])').length"),state.events.filter(x=>!x.sample).length);
   assert.equal(await b.evaluate('window.injected'),undefined);
   await b.evaluate("document.querySelectorAll('main img').forEach(image=>image.loading='eager')");
   await waitFor("document.querySelector('#exp-list img')?.naturalWidth>0&&document.querySelector('.event-photo')?.naturalWidth>0");
