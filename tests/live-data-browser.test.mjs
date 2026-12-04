@@ -32,7 +32,7 @@ test('connected pages start empty, stay empty on slow or failed requests, and re
   await b.send('Fetch.enable',{patterns:[{urlPattern:'https://script.google.com/*'}]});
   const requests=[],views=[],assets=[];
   b.on('Network.requestWillBeSent',({request})=>{
-   if(/\/assets\/(?:photos|makers|maps)\//.test(request.url))assets.push(request.url);
+   if(/\/assets\/(?:photos|makers)\//.test(request.url))assets.push(request.url);
   });
   b.on('Fetch.requestPaused',event=>{
    if(event.request.method==='POST'){
@@ -46,7 +46,7 @@ test('connected pages start empty, stay empty on slow or failed requests, and re
    assert.fail('Timed out waiting for '+predicate);
   };
   const assertNoContent=async()=>{
-   assert.equal(await b.evaluate("Boolean(document.querySelector('.maker, .places, .d-logo, .d-hero, .gallery, .info, #exp-list, #ev-list'))"),false);
+   assert.equal(await b.evaluate("Boolean(document.querySelector('a.maker, .places, .d-logo, .d-hero, .gallery, .info, #exp-list, #ev-list'))"),false);
    for(const text of [maker.name,maker.address,experience.title,event.title]){
     assert.equal(await b.evaluate(`document.documentElement.textContent.includes(${JSON.stringify(text)})`),false,text);
    }
@@ -57,22 +57,38 @@ test('connected pages start empty, stay empty on slow or failed requests, and re
    [`makers/${maker.id}/index.html`,1366,'main','.d-id h1'],
   ]){
    const url=pathToFileURL(join(fixture,'dist',path)).href;
-   const status=section+' [role=status]',retry=section+' .public-data button';
+   const home=section==='#events';
+   const status=section+' [role=status]',retry=(home?'#makers':section)+' .public-data button';
    const statusText=()=>b.evaluate(`document.querySelector('${status}')?.textContent`);
+   const checkHomePlaceholders=async message=>{
+    if(!home)return;
+    assert.equal(await b.evaluate("document.querySelectorAll('#makers .maker-placeholder').length"),data.makers.length);
+    assert.equal(await b.evaluate("document.querySelector('#makers .maker-placeholder').getBoundingClientRect().height>0"),true);
+    assert.equal(await b.evaluate("document.querySelector('#makers .maker-placeholder a, #makers .maker-placeholder img')"),null);
+    assert.deepEqual(await b.evaluate("[...document.querySelectorAll('#makers [role=status], #map [role=status]')].map(p=>p.textContent)"),[message,message]);
+   };
    assets.length=0;
    await b.send('Emulation.setScriptExecutionDisabled',{value:true});
    await b.open(url,width,900);
    assert.equal(await statusText(),'読み込み中…');
    await assertNoContent();
+   await checkHomePlaceholders('');
+   if(home){
+    await b.evaluate("document.querySelector('.map-illustration').scrollIntoView()");
+    await waitFor(()=>b.evaluate("document.querySelector('.map-illustration img').naturalWidth>0"));
+   }
    await b.send('Emulation.setScriptExecutionDisabled',{value:false});
    const before=views.length;
    await b.send('Page.reload',{ignoreCache:true});
    await waitFor(()=>requests.length===1);
    assert.equal(await statusText(),'読み込み中…');
    await assertNoContent();
+   await checkHomePlaceholders('');
    await b.send('Fetch.failRequest',{requestId:requests.shift().requestId,errorReason:'Failed'});
    await waitFor(async()=>(await statusText())?.includes('再試行してください'));
    await assertNoContent();
+   await checkHomePlaceholders('最新情報を取得できませんでした。再試行してください。');
+   if(home)assert.equal(await b.evaluate("document.querySelector('#map .public-data button').hidden"),false);
    assert.equal(await b.evaluate(`document.querySelector('${retry}').getBoundingClientRect().height>=44`),true);
    assert.equal(await b.evaluate(`document.querySelector('${retry}').focus();document.activeElement.matches('${retry}')`),true);
    await b.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});
@@ -80,6 +96,7 @@ test('connected pages start empty, stay empty on slow or failed requests, and re
    await waitFor(()=>requests.length===1);
    assert.equal(await statusText(),'読み込み中…');
    await assertNoContent();
+   await checkHomePlaceholders('');
    const {request,requestId}=requests.shift();
    const callback=new URL(request.url).searchParams.get('callback');
    await b.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[
@@ -88,7 +105,9 @@ test('connected pages start empty, stay empty on slow or failed requests, and re
    await waitFor(()=>b.evaluate(`document.querySelector('${heading}')?.textContent==='最新の造り手'`));
    assert.equal(await statusText(),undefined);
    assert.equal(await b.evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
-   if(section==='#events'){
+   if(home){
+    assert.equal(await b.evaluate("document.querySelectorAll('.maker-placeholder').length"),0);
+    assert.equal(await b.evaluate("document.querySelector('#map .places b').textContent"),'最新の造り手');
     for(const [selector,title] of [['#exp-list','最新の体験'],['#ev-list','最新のイベント']]){
      assert.equal(await b.evaluate(`document.querySelector('${selector} h3')?.textContent`),title);
      assert.equal(await b.evaluate(`document.querySelector('${selector} img')?.src.startsWith('data:image/jpeg;base64,')`),true);

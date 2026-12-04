@@ -78,7 +78,8 @@ const mapPin = m => {
  const pin = mapPins[m.id];
  return pin ? `<svg class="pin" viewBox="0 0 76 100" role="img" aria-label="${pin.number}"><defs><clipPath id="map-pin-${pin.number}"><path d="M38 1C17 1 1 17 1 38C1 60 38 99 38 99C38 99 75 60 75 38C75 17 59 1 38 1Z"/></clipPath></defs><image href="assets/maps/shimanami-area.png" x="-${pin.x}" y="-${pin.y}" width="1459" height="1078" clip-path="url(#map-pin-${pin.number})"/></svg>` : '';
 };
-const map = `<div class="map-grid"><a class="map-illustration" href="assets/maps/shimanami-area.png" target="_blank" rel="noopener noreferrer"><img src="assets/maps/shimanami-area.png" width="1459" height="1078" alt="しまなみ海道周辺の造り手の位置。01 大三島ブリュワリー、02 大三島みんなのワイナリー、03 大三島リモーネ、04 今治街中麦酒、05 八木酒造部。" loading="lazy"><span>地図を大きく見る</span></a><ol class="places">${makers.map(m=>`<li data-map-maker="${esc(m.id)}">${mapPin(m)}<b>${esc(m.name)}</b><span class="p-kind">${esc(m.kind)}　${esc(m.area)}</span>${m.address ? `<span class="p-addr"><em>住所</em>${esc(address(m))}</span>` : ''}${m.tel ? `<span class="p-addr"><em>電話</em>${esc(m.tel)}</span>` : ''}${m.address ? external(directions(m),'経路を見る','','','maker:'+m.id+':directions') : ''}</li>`).join('')}</ol></div>`;
+const mapImage = `<a class="map-illustration" href="assets/maps/shimanami-area.png" target="_blank" rel="noopener noreferrer"><img src="assets/maps/shimanami-area.png" width="1459" height="1078" alt="しまなみ海道周辺の造り手の位置を示す地図" loading="lazy"><span>地図を大きく見る</span></a>`;
+const mapPlaces = `<ol class="places">${makers.map(m=>`<li data-map-maker="${esc(m.id)}">${mapPin(m)}<b>${esc(m.name)}</b><span class="p-kind">${esc(m.kind)}　${esc(m.area)}</span>${m.address ? `<span class="p-addr"><em>住所</em>${esc(address(m))}</span>` : ''}${m.tel ? `<span class="p-addr"><em>電話</em>${esc(m.tel)}</span>` : ''}${m.address ? external(directions(m),'経路を見る','','','maker:'+m.id+':directions') : ''}</li>`).join('')}</ol>`;
 const emptyNotice = '<p class="note">現在ご案内できる情報を準備中です</p>';
 const experienceRows = `<ul class="exp-list" id="exp-list">${experiences.map(x=>`<li data-k="${esc(x.category)}"><div class="e-photo">${x.photo ? photo(x.photo,x.title) : '写真登録予定'}</div><div class="e-main"><span class="e-kind">${esc(categories[x.category])}</span><h3 class="e-title">${esc(x.title)}</h3>${optional(x.description,'p','e-desc')}${booking(x)}</div></li>`).join('')}</ul>${!experiences.length?emptyNotice:''}`;
 const dateText = date => new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'long',day:'numeric',timeZone:'Asia/Tokyo'}).format(new Date(`${date}T00:00:00+09:00`));
@@ -91,8 +92,10 @@ const eventRows = `<ul class="events" id="ev-list">${events.map(x=>{
  return `<li data-end-date="${esc(x.end_date)}"><div class="date"><span class="y">${year}</span><span class="md">${month}.${day}</span><span class="w">${dateEnd}</span></div><div class="ev"><span class="status"></span><h3>${esc(x.title)}</h3>${x.photo ? photo(x.photo,x.title,'','event-photo') : ''}${optional(x.description,'p')}<span class="when">日程　${dateText(x.start_date)}${x.end_date!==x.start_date?'〜'+dateText(x.end_date):''}${x.time_text?' '+esc(x.time_text):''}</span></div>${x.url.trim() ? external(x.url.trim(),'詳しく見る','btn btn-blue btn-sm ev-link','','event:'+x.id) : ''}</li>`;
 }).join('')}</ul>${!events.length?emptyNotice:''}`;
 const browserScript = '('+activateFilters.toString()+')();';
-const notice = '<div class="public-data"><p class="note" role="status">読み込み中…</p><button class="btn btn-blue btn-sm" type="button" hidden>再試行</button></div>';
-const home = `<main>${hero}${section('makers','h-makers','造り手',loading ? notice : makerCards)}${section('map','h-map','地図',loading ? notice : map,'sea-band')}${section('experience','h-exp','体験',loading ? notice : experienceRows)}${section('events','h-ev','イベント',loading ? notice : eventFilters+eventRows,'','padding-top:0')}</main>`;
+const notice = (quiet = false) => `<div class="public-data"><p class="note" role="status"${quiet ? ' data-quiet' : ''}>${quiet ? '' : '読み込み中…'}</p><button class="btn btn-blue btn-sm" type="button" hidden>再試行</button></div>`;
+const makerPlaceholders = `<div class="row5" aria-hidden="true">${'<div class="maker maker-placeholder"><div class="m-vis"></div><div class="m-body"></div></div>'.repeat(makerData.length)}</div>`;
+const map = `<div class="map-grid">${mapImage}${loading ? notice(true) : mapPlaces}</div>`;
+const home = `<main>${hero}${section('makers','h-makers','造り手',loading ? notice(true)+makerPlaceholders : makerCards)}${section('map','h-map','地図',map,'sea-band')}${section('experience','h-exp','体験',loading ? notice() : experienceRows)}${section('events','h-ev','イベント',loading ? notice() : eventFilters+eventRows,'','padding-top:0')}</main>`;
 const pages=new Map([['index.html',page('トップ','愛媛県のしまなみ海道・ゆめしま海道のお酒と造り手を紹介します。地図や体験、イベントの情報をご案内します。',home,'',loading ? '' : browserScript)]]);
 for (const m of loading ? makerData : makers) {
   const prefix = '../../';
@@ -100,7 +103,7 @@ for (const m of loading ? makerData : makers) {
   const title = loading ? '造り手詳細' : m.name;
   const crumb = `<nav class="crumb" aria-label="現在の位置"><a href="${prefix}index.html">トップ</a>　/　<a href="${prefix}index.html#makers">造り手</a>　/　${esc(title)}</nav>`;
   if (loading) {
-    const main = `<main><div class="wrap">${crumb}<div class="d-top"><div class="d-id"><h1>${title}</h1>${notice}</div></div></div></main>`;
+    const main = `<main><div class="wrap">${crumb}<div class="d-top"><div class="d-id"><h1>${title}</h1>${notice()}</div></div></div></main>`;
     pages.set(pagePath.slice(1)+'index.html',page(title,'しまなみ地域の造り手の情報をご案内します。',main,prefix,'',pagePath));
     continue;
   }
