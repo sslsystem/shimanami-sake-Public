@@ -14,15 +14,20 @@ export async function browser(serveRoot = process.cwd()) {
   const child = spawn(executable, ['--headless', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-proxy-server', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
   let launchError;
   child.on('error', error => { launchError = error; });
-  let port;
+  let debuggerUrl;
   // A cold Chrome launch on CI can take longer than five seconds.
   for (let i = 0; i < 800; i++) {
     if (launchError) throw launchError;
-    try { port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; break; } catch { await delay(25); }
+    try {
+      const port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0];
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      debuggerUrl = targets.find(target => target.type === 'page')?.webSocketDebuggerUrl;
+      if (debuggerUrl) break;
+    } catch {}
+    await delay(25);
   }
-  if (!port) { child.kill(); throw new Error('Chromium did not start'); }
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-  const socket = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
+  if (!debuggerUrl) { child.kill(); throw new Error('Chromium did not start'); }
+  const socket = new WebSocket(debuggerUrl);
   await new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true }); });
   const pending = new Map();
   const listeners = new Map();
