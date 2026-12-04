@@ -27,6 +27,7 @@ test('public release files and all generated site URLs move together after a reb
   ]){
    await writeFile(connectionPath,JSON.stringify({...connection,site_url:configured}));
    execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root});
+   assert.equal(await read('google464ababfb019cfec.html'),'google-site-verification: google464ababfb019cfec.html');
    for(const [path,title] of [...pages,['404.html','ページが見つかりません']]){
     const is404=path==='404.html';
     const html=await read(is404?path:`${path}index.html`);
